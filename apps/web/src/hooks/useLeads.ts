@@ -35,6 +35,7 @@ export type LeadFilters = {
   pageSize?: number;
   status?: LeadStatus;
   assignedToId?: string;
+  branchId?: string;
   courseId?: string;
   sourceId?: string;
   search?: string;

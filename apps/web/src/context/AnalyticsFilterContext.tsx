@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useMemo } from "react";
 import type { ReactNode } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import type { Period } from "@/hooks/useDashboard";
 
 type AnalyticsFilters = {
@@ -20,7 +20,6 @@ const AnalyticsFilterContext = createContext<AnalyticsFilters | null>(null);
 // on a page, synced to the URL so it's shareable/bookmarkable and so every
 // widget reads the exact same filters instead of owning independent state.
 export function AnalyticsFilterProvider({ children }: { children: ReactNode }) {
-  const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
@@ -36,9 +35,11 @@ export function AnalyticsFilterProvider({ children }: { children: ReactNode }) {
       if (value) params.set(key, value);
       else params.delete(key);
       const query = params.toString();
-      router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+      // Not router.replace: on these statically prerendered pages it is ignored
+      // in production once the page was hard-loaded with a query string.
+      window.history.replaceState(null, "", query ? `${pathname}?${query}` : pathname);
     },
-    [router, pathname, searchParams],
+    [pathname, searchParams],
   );
 
   const setPeriod = useCallback((p: Period) => updateParam("period", p), [updateParam]);

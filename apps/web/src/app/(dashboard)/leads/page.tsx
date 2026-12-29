@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { useRouter, usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import dayjs from "dayjs";
 import {
@@ -47,7 +47,6 @@ export default function LeadsPage() {
   const qc = useQueryClient();
   const isManager = user?.role === Role.ADMIN || user?.role === Role.SUB_ADMIN;
 
-  const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
@@ -65,6 +64,8 @@ export default function LeadsPage() {
     if (status) f.status = status;
     const assignedToId = searchParams.get("assignedToId");
     if (assignedToId) f.assignedToId = assignedToId;
+    const branchId = searchParams.get("branchId");
+    if (branchId) f.branchId = branchId;
     const sourceId = searchParams.get("sourceId");
     if (sourceId) f.sourceId = sourceId;
     const search = searchParams.get("search");
@@ -94,8 +95,10 @@ export default function LeadsPage() {
     });
     const qs = params.toString();
     // replace (not push) — keeps a single history entry for the leads list so
-    // "back" from a lead detail page lands on this exact filtered/paginated view
-    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    // "back" from a lead detail page lands on this exact filtered/paginated view.
+    // Native history API (synced with useSearchParams by Next) because the data
+    // is fetched client-side: no server round-trip needed per filter change.
+    window.history.replaceState(null, "", qs ? `${pathname}?${qs}` : pathname);
   }
 
   const [viewMode, setViewMode] = useState<"table" | "cards">("table");
