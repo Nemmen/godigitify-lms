@@ -7,9 +7,10 @@ import { useAuthStore } from "@/store/auth";
 import { LeadStatus, Role } from "@lms/types";
 import { STATUS_CONFIG } from "@/config/leadStatus";
 import type { LeadFilters } from "@/hooks/useLeads";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 
+const SEARCH_DEBOUNCE_MS = 300;
 const YEAR_START = 2017;
 const CURRENT_YEAR = new Date().getFullYear();
 const YEAR_OPTIONS = Array.from(
@@ -29,6 +30,40 @@ export function LeadFilters({ filters, onChange, onReset }: Props) {
   const [showMore, setShowMore] = useState(
     () => !!filters.assignedToId || !!filters.status || !!filters.sourceId,
   );
+
+  // Text typed but not yet reflected in the URL. Binding the input straight to
+  // the URL drops characters, because the URL updates asynchronously.
+  const urlSearch = filters.search ?? "";
+  const [searchDraft, setSearchDraft] = useState<string | null>(null);
+  if (searchDraft !== null && searchDraft === urlSearch) setSearchDraft(null);
+
+  const searchTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  );
+  const latest = useRef({ filters, onChange });
+  useEffect(() => {
+    latest.current = { filters, onChange };
+  });
+  useEffect(() => () => clearTimeout(searchTimer.current), []);
+
+  function handleSearchChange(value: string) {
+    setSearchDraft(value);
+    clearTimeout(searchTimer.current);
+    searchTimer.current = setTimeout(() => {
+      const { search: _search, ...rest } = latest.current.filters;
+      latest.current.onChange({
+        ...rest,
+        ...(value && { search: value }),
+        page: 1,
+      });
+    }, SEARCH_DEBOUNCE_MS);
+  }
+
+  function handleReset() {
+    clearTimeout(searchTimer.current);
+    setSearchDraft(null);
+    onReset();
+  }
 
   // Only treat this as "year mode" when both bounds are the exact Jan 1 – Dec 31
   // boundary of the same year — otherwise picking any custom date whose year
@@ -85,7 +120,10 @@ export function LeadFilters({ filters, onChange, onReset }: Props) {
     filters.search ||
     filters.dateFrom ||
     filters.dateTo ||
-    filters.overdue
+    filters.overdue ||
+    filters.branchId ||
+    filters.allStatuses ||
+    filters.excludeStatus
   );
 
   return (
@@ -99,24 +137,9 @@ export function LeadFilters({ filters, onChange, onReset }: Props) {
           />
           <input
             type="text"
-            value={filters.search ?? ""}
-            onChange={(e) => {
-              const value = e.target.value;
-              if (value) {
-                onChange({
-                  ...filters,
-                  search: value,
-                  page: 1,
-                });
-                return;
-              }
-
-              const { search: _search, ...rest } = filters;
-              onChange({
-                ...rest,
-                page: 1,
-              });
-            }}
+            value={searchDraft ?? urlSearch}
+            maxLength={100}
+            onChange={(e) => handleSearchChange(e.target.value)}
             placeholder="Search by name or phone..."
             className="w-full pl-9 pr-4 py-2 rounded-lg border border-surface-200 text-sm outline-none focus:border-primary"
           />
@@ -140,7 +163,7 @@ export function LeadFilters({ filters, onChange, onReset }: Props) {
 
         {hasActiveFilters && (
           <button
-            onClick={onReset}
+            onClick={handleReset}
             className="flex items-center gap-1 px-3 py-2 rounded-lg border border-red-200 text-red-600 text-sm hover:bg-red-50 transition-colors"
           >
             <X size={14} />
@@ -155,7 +178,11 @@ export function LeadFilters({ filters, onChange, onReset }: Props) {
           type="button"
           onClick={() => {
             const { overdue: _o, status: _s, ...rest } = filters;
-            onChange({ ...rest, overdue: true, page: 1 });
+            onChange({
+              ...rest,
+              ...(!filters.overdue && { overdue: true }),
+              page: 1,
+            });
           }}
           className={cn(
             "px-3 py-1 rounded-full text-xs font-medium border transition-colors",

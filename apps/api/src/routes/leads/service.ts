@@ -119,16 +119,16 @@ export function buildLeadWhereClause(params: {
   }
 
   // ── Status filter ──
-  // When search is active: no status restriction.
-  // An explicit status wins outright. Otherwise an explicit excludeStatuses
+  // An explicit status wins outright, including while searching. A search
+  // without one covers every status. Otherwise an explicit excludeStatuses
   // list (used by dashboard KPI drill-downs to reconstruct their exact
   // calculation) wins. Only when none of those apply do we fall back to the
   // organic-browsing default: hide CLIENT/INTERESTED (they have their own
   // tabs) — and allStatuses=true bypasses even that default.
-  if (filters.search) {
-    // global search — no status restriction
-  } else if (filters.status) {
+  if (filters.status) {
     andClauses.push({ status: filters.status })
+  } else if (filters.search) {
+    // global search — no status restriction
   } else if (filters.excludeStatuses && filters.excludeStatuses.length > 0) {
     andClauses.push({ status: { notIn: filters.excludeStatuses } })
   } else if (!filters.allStatuses) {
